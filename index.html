@@ -566,6 +566,9 @@
     <span class="blob blob--3"></span>
   </div>
 
+  <!-- Фоновая мелодия: файл music.mp3 кладётся рядом с index.html -->
+  <audio id="bgMusic" src="music.mp3" loop preload="auto" playsinline></audio>
+
   <main class="stage">
     <div class="card-wrap" id="cardWrap">
       <div class="card-tilt">
@@ -698,6 +701,7 @@
   var frontEl = cardEl.querySelector('.face--front');
   var backEl  = cardEl.querySelector('.face--back');
   var flashEl = document.getElementById('flash');
+  var bgMusic = document.getElementById('bgMusic');
 
   /* ================= canvas ================= */
   var canvas = document.getElementById('fx');
@@ -1005,7 +1009,7 @@
   var showTimers = [];
   function launchShow(){
     cancelShow();
-    /* 8 фейерверков (было 10) */
+    /* 8 фейерверков */
     var times = reduceMotion ? [200, 900] : [150, 520, 900, 1350, 1850, 2450, 3150, 3950];
     for (var i = 0; i < times.length; i++){
       showTimers.push(window.setTimeout(launchRocket, times[i]));
@@ -1014,6 +1018,23 @@
   function cancelShow(){
     for (var i = 0; i < showTimers.length; i++) window.clearTimeout(showTimers[i]);
     showTimers = [];
+  }
+
+  /* ================= background music ================= */
+  var musicStarted = false;
+  var MUSIC_VOLUME = 0.06; /* еле слышно */
+
+  function startBgMusic(){
+    if (musicStarted) return;
+    if (!bgMusic) return;
+    try { bgMusic.volume = MUSIC_VOLUME; } catch (e) {}
+    var p = bgMusic.play();
+    if (p && typeof p.then === 'function'){
+      p.then(function(){ musicStarted = true; })
+       .catch(function(){ /* файла нет или автоплей не разрешён — молчим */ });
+    } else {
+      musicStarted = true;
+    }
   }
 
   /* ================= sound ================= */
@@ -1045,13 +1066,15 @@
     return noiseBuffer;
   }
 
-  /* Прогрев аудио на первом же касании/клавише */
+  /* Прогрев аудио + запуск фоновой мелодии на первом же касании/клавише */
   var audioWarmed = false;
   function warmAudio(){
-    if (audioWarmed) return;
-    audioWarmed = true;
-    var ac = ensureAudio();
-    if (ac) getNoiseBuffer();
+    if (!audioWarmed){
+      audioWarmed = true;
+      var ac = ensureAudio();
+      if (ac) getNoiseBuffer();
+    }
+    startBgMusic();
   }
   window.addEventListener('pointerdown', warmAudio, { passive: true });
   window.addEventListener('touchstart', warmAudio, { passive: true });
@@ -1148,8 +1171,7 @@
     }, 2200);
   }
 
-  /* Звук хлопушки: резкий «поп» + короткий щелчок + шелест конфетти.
-     Сделана чуть громче. */
+  /* Звук хлопушки: резкий «поп» + короткий щелчок + шелест конфетти. */
   function schedulePopper(ac){
     var buffer = getNoiseBuffer();
     if (!buffer) return;
@@ -1263,6 +1285,7 @@
     if (opened){
       flash();
       if (!silent) playPopper();
+      startBgMusic();
       window.clearTimeout(confettiTimer);
       confettiTimer = window.setTimeout(spawnConfettiBurst, 220);
       launchShow();
